@@ -24,9 +24,14 @@ class EditController extends Controller
             return $this->render('EditController/tokenInvalid');
         }
 
+        if (!$antrag->getDaten()->isEditable()) {
+            return $this->showOutdatedVersionError();
+        }
+
         return $this->render('EditController/form', [
             'antrag' => $antrag,
             ...$antrag->getDaten()->toArray(),
+            'formVersion' => $antrag->getDaten()->getVersion(),
         ]);
     }
 
@@ -38,6 +43,9 @@ class EditController extends Controller
         }
 
         $daten = $antrag->getDaten();
+        if (!$daten->isEditable()) {
+            return $this->showOutdatedVersionError();
+        }
 
         $dataIsValid = $daten->updateFromForm($submittedData);
 
@@ -59,5 +67,10 @@ class EditController extends Controller
         $this->emailService->sendToTeam('Antrag bearbeitet', "Ein Antrag wurde von der*dem Antragstellenden bearbeitet:\n" . $antrag->getUrl());
 
         return $this->render('EditController/success');
+    }
+
+    private function showOutdatedVersionError(): Response
+    {
+        return $this->showError('Die Daten in dieser Version des Formulars können nicht mehr geändert werden. Bitte wende dich an die Aufnahmekommission.', 403);
     }
 }

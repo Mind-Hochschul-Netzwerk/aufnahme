@@ -21,7 +21,10 @@ class OnboardingController extends Controller
     public function fetch(string $token): JsonResponse
     {
         $antrag = $this->getAntragByToken($token);
-        return new JsonResponse(json_decode($antrag->getDaten()->json()));
+        return new JsonResponse([
+            ...json_decode($antrag->getDaten()->json(), true),
+            'formVersion' => $antrag->getDaten()->getVersion(),
+        ]);
     }
 
     #[Route('DELETE /onboarding/?token={token}'), AllowIf(backendConnection: true), CheckCsrfToken(false)]

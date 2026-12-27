@@ -31,6 +31,7 @@ class NeuController extends Controller
         $this->loadAgreements();
         $this->werte = new FormData();
         $this->setTemplateVariable('werte', $this->werte->toArray());
+        $this->setTemplateVariable('formVersion', $this->werte->getVersion());
     }
 
     private function loadAgreements(): void

@@ -55,6 +55,7 @@ class AntragRepository
             'bemerkung' => $antrag->getBemerkung(),
             'kommentare' => $antrag->getKommentare(),
             'formData' => $antrag->getDaten()->json(),
+            'formVersion' => $antrag->getDaten()->getVersion(),
             'ts_erinnerung' => 0,
         ];
 

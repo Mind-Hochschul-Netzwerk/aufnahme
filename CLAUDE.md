@@ -38,7 +38,7 @@ Die App erwartet Authelia (SSO) als externen, bereits laufenden Docker-Service (
 
 **Verzeichnisse unter `app/Classes/`:**
 - `Controller/` – ein Controller je Formular-/Ressourcenbereich, erben von `Controller.php` (Basis mit `render()`, `redirect()`, `handleException()` u. a.). Wichtige Controller: `AuthController` (OIDC/SSO-Login), `NeuController` (neuen Antrag stellen), `AntragController` (Bewertung/Abstimmung durch die Kommission, Gruppe `aufnahme`), `EditController` (nachträgliche Datenänderung durch Antragstellende per Token), `EmailController` (Entscheidungs-Mails versenden, Gruppe `aufnahme`), `TemplateController` (E-Mail-Vorlagen pflegen, Gruppe `aufnahme`), `AktivierungController` (reiner Lesezugriff auf positiv beschiedene Anträge für Gruppe `aktivierung`, siehe Gotchas), `OnboardingController` (interne JSON-API für den externen "mitglieder"-Dienst, nur aus internem IP-Bereich erreichbar).
-- `Model/` – `Antrag` (Status-Workflow, siehe unten), `FormData` (Bewerbungsdaten, Schema aus `Resources/Private/formData.yml`), `Vote`, `Email` (Mail-Audit-Log), `Template`, `User` (Kommissionsmitglied, nur `username`+`realName`).
+- `Model/` – `Antrag` (Status-Workflow, siehe unten), `FormData` (Bewerbungsdaten, versioniertes Schema, siehe "Formularversionen"), `Vote`, `Email` (Mail-Audit-Log), `Template`, `User` (Kommissionsmitglied, nur `username`+`realName`).
 - `Repository/` – je Model ein Repository; `UserRepository` ist nur ein Klarnamen-Cache (Tabelle `users`), siehe Gotchas.
 - `Service/` – `CurrentUser` (Session-Wrapper um `User`, delegiert per `__call`), `EmailService` (SMTP via PHPMailer; `SMTP_HOST=log` schreibt Mails nur ins Error-Log statt sie zu versenden – praktisch für Dev), `OpenIdConnect` (OIDC-Client-Wrapper), `MaintenanceRunner` (läuft bei jedem Request, gedrosselt auf alle 2h via Lockfile `/tmp/letztewartung`: löscht alte Anträge nach Fristen, verschickt Erinnerungsmails).
 
@@ -57,6 +57,19 @@ Die App erwartet Authelia (SSO) als externen, bereits laufenden Docker-Service (
 3. **Status-Konstanten** (`Antrag::STATUS_*`): `NEU_BEWERTEN` (-1, nach Änderung erneut zu bewerten) → `BEWERTEN` (0, offen) → `NACHFRAGEN` (1) / `AUFNEHMEN` (2) / `ABLEHNEN` (3) als Entscheidung → `AUF_ANTWORT_WARTEN` (4, nach Nachfrage-Mail, Bearbeitung via `EditController`-Token) bzw. `AUFGENOMMEN` (5, Aktivierungsmail verschickt) / `ABGELEHNT` (6) → `AKTIVIERT` (7, Endzustand, gesetzt durch `OnboardingController`).
 4. Entscheidungs-Mails laufen über editierbare Vorlagen (`TemplateController`), jede versandte Mail wird protokolliert (`EmailRepository`).
 5. `MaintenanceRunner` räumt automatisiert auf (Fristen: aktiviert 8 Wochen, unaktivierte Aufnahme-Mail 12 Wochen, abgelehnt 60 Wochen) und verschickt Erinnerungen bei überfälligen Bewertungen/Aktivierungen.
+
+## Formularversionen
+
+Jeder Antrag hat eine `formVersion` (Spalte in `antraege`, für Altbestand 1). `FormData::CURRENT_VERSION` ist die Version neuer Anträge (derzeit 2; v1 und v2 sind noch identisch, v2 wird noch angepasst). Je Version gibt es ein eigenes Schema (`formData.vN.yml`) und Formular-Template (`daten.vN.latte`); Templates binden es per `{include "…/daten.v{$formVersion}.latte"}` ein, `formVersion` muss also vom Controller übergeben werden.
+
+- Formularfelder sind nur bei Anträgen der aktuellen Version änderbar (`FormData::isEditable()`); Status, Voten, Kommentare usw. immer. Antragstellende bekommen beim Edit-Link alter Versionen eine Fehlermeldung mit Verweis auf die Aufnahmekommission.
+- Das Schema muss zur Version passen: Felder, die nicht darin stehen, gehen beim nächsten Speichern verloren (auch bei bloßer Statusänderung). Bereits produktiv verwendete Versionen also nicht mehr ändern. **Erst deployen, wenn v2 fertig angepasst ist.**
+- Neue Version: Schema und Template der letzten Version kopieren, anpassen, `CURRENT_VERSION` erhöhen. `mhn_vorname`, `mhn_nachname`, `user_email` werden in allen Versionen vorausgesetzt.
+- `OnboardingController` liefert `formVersion` mit; die Auswertung der Felder ist Sache des Mitgliederportals.
+- Migration für bestehende Datenbanken (einmalig manuell, vor dem Deployment):
+  ```sql
+  ALTER TABLE `antraege` ADD `formVersion` int(11) NOT NULL DEFAULT 1 AFTER `formData`;
+  ```
 
 ## Gotchas
 

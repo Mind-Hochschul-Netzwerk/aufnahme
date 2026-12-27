@@ -12,7 +12,7 @@
     {=csrfTokenTag()}
     <input type="hidden" name="action" value="save" />
 
-    {include '../AntragController/daten.latte'}
+    {include "../AntragController/daten.v{$formVersion}.latte"}
 
     {include info-box, type: warning, text: "Bitte beachte, dass du deinen Antrag nur einmal bearbeiten kannst. Sobald du deine Daten speicherst, wird der Bearbeitungslink ungültig."}
     <div class="form-actions">

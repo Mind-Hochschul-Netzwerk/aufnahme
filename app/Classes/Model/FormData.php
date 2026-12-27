@@ -16,9 +16,12 @@ use Symfony\Component\HttpFoundation\ParameterBag;
 class FormData
 {
     private $data = [];
-    private static $schema = [];
+    private static array $schemas = [];
 
-    const SCHEMA_FILENAME = '/var/www/Resources/Private/formData.yml';
+    /** neue Anträge bekommen diese Version; nur Anträge dieser Version sind bearbeitbar */
+    const CURRENT_VERSION = 2;
+
+    const SCHEMA_FILENAME = __DIR__ . '/../../Resources/Private/formData.v%d.yml';
 
     const COUNTRY_NAMES = [
         'AF' => 'Afghanistan',
@@ -270,10 +273,13 @@ class FormData
         'CY' => 'Zypern',
     ];
 
-    public function __construct(string $jsonData = '[]') {
+    public function __construct(
+        string $jsonData = '[]',
+        private int $version = self::CURRENT_VERSION,
+    ) {
         $data = json_decode($jsonData, true);
 
-        foreach (static::getSchema() as $name=>$type) {
+        foreach (static::getSchema($version) as $name=>$type) {
             switch ($type) {
                 case 'mail':
                 case 'text':
@@ -313,15 +319,25 @@ class FormData
         return $this->json();
     }
 
-    public static function getSchema(): array
+    public static function getSchema(int $version): array
     {
-        if (!static::$schema) {
-            $lines = array_filter(array_map('trim', file(self::SCHEMA_FILENAME)));
+        if (!isset(static::$schemas[$version])) {
+            $lines = array_filter(array_map('trim', file(sprintf(self::SCHEMA_FILENAME, $version))));
             $pairs = array_map(fn($line) => explode(': ', $line), $lines);
-            static::$schema = array_combine(array_column($pairs, 0), array_column($pairs, 1));
+            static::$schemas[$version] = array_combine(array_column($pairs, 0), array_column($pairs, 1));
         }
 
-        return static::$schema;
+        return static::$schemas[$version];
+    }
+
+    public function getVersion(): int
+    {
+        return $this->version;
+    }
+
+    public function isEditable(): bool
+    {
+        return $this->version === self::CURRENT_VERSION;
     }
 
     public function getName()
@@ -341,7 +357,7 @@ class FormData
 
     public function get($key)
     {
-        if (!isset(static::$schema[$key])) {
+        if (!isset(static::getSchema($this->version)[$key])) {
             throw new \OutOfRangeException('key invalid: ' . $key);
         }
         return $this->data[$key];
@@ -349,7 +365,7 @@ class FormData
 
     public function set($key, $value)
     {
-        if (!isset(static::$schema[$key])) {
+        if (!isset(static::getSchema($this->version)[$key])) {
             throw new \OutOfRangeException('key invalid: ' . $key);
         }
         $this->data[$key] = $value;
@@ -405,7 +421,7 @@ class FormData
     {
         $dataIsValid = true;
 
-        foreach (static::getSchema() as $key=>$type) {
+        foreach (static::getSchema($this->version) as $key=>$type) {
             // nicht im Formular änderbar bzw. hier nicht verarbeitet:
             if (in_array($key, [
                 'user_email',

@@ -19,6 +19,7 @@ CREATE TABLE `antraege` (
   `bemerkung` text NOT NULL,
   `kommentare` text NOT NULL,
   `formData` text NOT NULL,
+  `formVersion` int(11) NOT NULL DEFAULT 1,
   PRIMARY KEY (`antrag_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

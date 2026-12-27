@@ -94,6 +94,7 @@ class AntragController extends Controller
 
         return $this->render('AntragController/einzelansicht', [
             ...$antrag->getDaten()->toArray(),
+            'formVersion' => $antrag->getDaten()->getVersion(),
             'mails' => $emailData,
             'antrag' => $antrag,
             'statuscodes' => Antrag::STATUS_READABLE,
@@ -227,6 +228,9 @@ class AntragController extends Controller
     private function submitDaten(Antrag $antrag, ParameterBag $submittedData): Response
     {
         $daten = $antrag->getDaten();
+        if (!$daten->isEditable()) {
+            throw new InvalidUserDataException('Daten in dieser Version des Formulars können nicht mehr geändert werden.');
+        }
         $daten->updateFromForm($submittedData);
         $birthday = FormData::parseBirthdayInput($submittedData->get('mhn_geburtstag'));
         if ($birthday) {

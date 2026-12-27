@@ -81,7 +81,7 @@ class Antrag
         $instance->statusaenderung_userName = (string)$row['statusaenderung_username'];
         $instance->bemerkung = $row['bemerkung'];
         $instance->kommentare = $row['kommentare'];
-        $instance->daten = new formData($row['formData']);
+        $instance->daten = new FormData($row['formData'], (int)$row['formVersion']);
         $instance->votes = $voteRepository->findAllByAntrag($instance);
         return $instance;
     }
@@ -302,7 +302,7 @@ class Antrag
     }
 
     /**
-     * @throws LogicException wenn Status nicht self::STATUS_AUFEGNOMMEN ist
+     * @throws \LogicException wenn Status nicht self::STATUS_AUFEGNOMMEN ist
      */
     public function getActivationUrl(): string
     {
@@ -314,7 +314,7 @@ class Antrag
     }
 
     /**
-     * @throws LogicException wenn Status nicht self::STATUS_AUF_ANTWORT_WARTEN ist
+     * @throws \LogicException wenn Status nicht self::STATUS_AUF_ANTWORT_WARTEN ist
      */
     public function getEditUrl(): string
     {

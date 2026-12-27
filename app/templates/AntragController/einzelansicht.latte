@@ -100,14 +100,19 @@
 </section>
 <br>
 
-<form method="post">
-    {=csrfTokenTag()}
-    <input type="hidden" name="formular" value="daten" />
+{if $antrag->getDaten()->isEditable()}
+    <form method="post">
+        {=csrfTokenTag()}
+        <input type="hidden" name="formular" value="daten" />
 
-    {include 'daten.latte'}
+        {include "daten.v{$formVersion}.latte"}
 
-    <div class="form-actions">
-        <button type="submit">Daten speichern</button>
-    </div>
-</form>
+        <div class="form-actions">
+            <button type="submit">Daten speichern</button>
+        </div>
+    </form>
+{else}
+    {include info-box, type: warning, text: 'Dieser Antrag wurde mit einer früheren Version des Formulars gestellt. Die Antragsdaten können nicht mehr geändert werden.'}
+    {include "daten.v{$formVersion}.latte"}
+{/if}
 {/block}

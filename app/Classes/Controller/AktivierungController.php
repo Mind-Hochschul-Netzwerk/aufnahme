@@ -40,6 +40,7 @@ class AktivierungController extends Controller
 
         return $this->render('AktivierungController/antrag', [
             ...$antrag->getDaten()->toArray(),
+            'formVersion' => $antrag->getDaten()->getVersion(),
             'antrag' => $antrag,
         ]);
     }
