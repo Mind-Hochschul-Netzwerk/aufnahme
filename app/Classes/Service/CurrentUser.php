@@ -70,11 +70,19 @@ class CurrentUser implements CurrentUserInterface {
         return in_array($name, $this->groups, true);
     }
 
+    /**
+     * direkter Aufruf eines anderen Containers, nicht über den Reverse-Proxy
+     * (Traefik setzt bei jeder weitergeleiteten Anfrage X-Forwarded-For)
+     */
     public function isBackendConnection(): bool
     {
-        $ip = ip2long($_SERVER['REMOTE_ADDR']);
-        return ((ip2long("172.16.0.0") <= $ip && $ip <= ip2long("172.31.255.255"))
-            || (ip2long("192.168.0.0") <= $ip && $ip <= ip2long("192.168.255.255")));
+        if (isset($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+            return false;
+        }
+
+        // nur private Netze (RFC 1918)
+        return filter_var($_SERVER['REMOTE_ADDR'], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false
+            && filter_var($_SERVER['REMOTE_ADDR'], FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE) === false;
     }
 
 

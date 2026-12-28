@@ -72,7 +72,7 @@ Jeder Antrag hat eine `formVersion` (Spalte in `antraege`, für Altbestand 1). `
 
 ## Gotchas
 
-- `OnboardingController` erlaubt nur Aufrufe aus `172.16.0.0/12` und `192.168.0.0/16` (`CurrentUser::isBackendConnection()`). In der Dev-Umgebung erreicht das Portal das Aufnahmetool über das `traefik`-Netz (`10.x`) und wird zum Login umgeleitet (Stand 28.12.2026, offen).
+- `OnboardingController` erlaubt nur direkte Aufrufe aus privaten Netzen ohne `X-Forwarded-For` (`CurrentUser::isBackendConnection()`). Die IP allein reicht nicht, weil auch Traefik eine private Adresse hat. Ein abgewiesener Aufruf wird zum Login (Authelia) umgeleitet.
 - Konfiguration läuft durchgängig über `getenv()`, kein zentrales Config-Objekt. Neue Env-Variablen müssen sowohl in `env.sample` als auch in `docker-compose.yml` (`app.environment`) ergänzt werden, sonst kommen sie im Container nicht an.
 - Dev/Prod-Modus (Tracy) wird nicht über eine eigene `APP_ENV` bestimmt, sondern daran, ob `DOMAINNAME` auf `localhost` endet.
 - `bdump(...)`-Aufrufe in Controllern sind Tracy-Debug-Panel-Ausgaben, u. a. um Token-/Mail-Links lokal ohne echten Mailversand zu testen – beim Arbeiten an Token-Flows nicht versehentlich entfernen.
