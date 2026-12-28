@@ -29,6 +29,8 @@ class Antrag
     const STATUS_ABGELEHNT = 6;
     const STATUS_AKTIVIERT = 7;
 
+    const STATUS_ENTSCHIEDEN = [self::STATUS_AUFGENOMMEN, self::STATUS_ABGELEHNT, self::STATUS_AKTIVIERT];
+
     const STATUS_READABLE = [
         self::STATUS_NEU_BEWERTEN => 'Neu bewerten',
         self::STATUS_BEWERTEN  => 'Bewerten',
@@ -133,6 +135,11 @@ class Antrag
         $this->kommentare = trim($this->kommentare);
         $this->kommentare = 'Von ' . $username . ' am ' .
             Util::tsToDatum(time()) . ":\r\n" . trim($kommentar) . "\r\n\r\n" . $this->kommentare;
+    }
+
+    public function isEntschieden(): bool
+    {
+        return in_array($this->status, self::STATUS_ENTSCHIEDEN, true);
     }
 
     public function getStatusReadable(): string

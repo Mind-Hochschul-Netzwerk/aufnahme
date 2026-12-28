@@ -1,4 +1,4 @@
-{var $navId = antraege}
+{var $navId = $antrag->isEntschieden() ? archiv : antraege}
 
 {block title}E-Mail an {$antrag->getName()}{/block}
 {block page-label}<i class="ti ti-mail" aria-hidden="true"></i> Antrag Nr. {$antrag->getId()}{/block}

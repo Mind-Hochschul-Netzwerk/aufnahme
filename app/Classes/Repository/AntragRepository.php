@@ -87,11 +87,7 @@ class AntragRepository
 
     public function alleEntschiedenenAntraege()
     {
-        return array_merge(
-            self::getAllByStatus(Antrag::STATUS_AUFGENOMMEN),
-            self::getAllByStatus(Antrag::STATUS_ABGELEHNT),
-            self::getAllByStatus(Antrag::STATUS_AKTIVIERT),
-        );
+        return array_merge(...array_map($this->getAllByStatus(...), Antrag::STATUS_ENTSCHIEDEN));
     }
 
     //speichert den akt. Status

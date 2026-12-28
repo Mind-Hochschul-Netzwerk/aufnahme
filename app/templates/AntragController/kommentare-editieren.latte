@@ -1,5 +1,5 @@
 {import ../partials/components.latte}
-{var $navId = antraege}
+{var $navId = $antrag->isEntschieden() ? archiv : antraege}
 
 {block title}Kommentare editieren – {$antrag->getName()}{/block}
 {block page-label}<i class="ti ti-message" aria-hidden="true"></i> Antrag Nr. {$antrag->getId()}{/block}
