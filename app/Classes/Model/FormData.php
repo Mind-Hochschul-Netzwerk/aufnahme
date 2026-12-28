@@ -17,6 +17,7 @@ class FormData
 {
     private $data = [];
     private static array $schemas = [];
+    private static array $maxLengths = [];
 
     /** neue Anträge bekommen diese Version; nur Anträge dieser Version sind bearbeitbar */
     const CURRENT_VERSION = 2;
@@ -319,15 +320,38 @@ class FormData
         return $this->json();
     }
 
+    /** @return array<string, string> Feldname => Typ */
     public static function getSchema(int $version): array
     {
         if (!isset(static::$schemas[$version])) {
-            $lines = array_filter(array_map('trim', file(sprintf(self::SCHEMA_FILENAME, $version))));
-            $pairs = array_map(fn($line) => explode(': ', $line), $lines);
-            static::$schemas[$version] = array_combine(array_column($pairs, 0), array_column($pairs, 1));
+            static::loadSchema($version);
         }
 
         return static::$schemas[$version];
+    }
+
+    /** @return array<string, int> Feldname => maximale Länge, nur für begrenzte Felder */
+    public static function getMaxLengths(int $version): array
+    {
+        static::getSchema($version);
+        return static::$maxLengths[$version];
+    }
+
+    // Zeilenformat: "name: typ" oder "name: typ(maximale Länge)"
+    private static function loadSchema(int $version): void
+    {
+        $schema = $maxLengths = [];
+        foreach (array_filter(array_map('trim', file(sprintf(self::SCHEMA_FILENAME, $version)))) as $line) {
+            if (!preg_match('/^(\w+): (\w+)(?:\((\d+)\))?$/', $line, $matches)) {
+                throw new \UnexpectedValueException("invalid line in schema v$version: $line");
+            }
+            $schema[$matches[1]] = $matches[2];
+            if (isset($matches[3])) {
+                $maxLengths[$matches[1]] = (int) $matches[3];
+            }
+        }
+        static::$schemas[$version] = $schema;
+        static::$maxLengths[$version] = $maxLengths;
     }
 
     public function getVersion(): int
@@ -342,12 +366,18 @@ class FormData
 
     public function getName()
     {
-        return $this->data['mhn_vorname'] . ' ' . $this->data['mhn_nachname'];
+        return $this->getVorname() . ' ' . $this->getNachname();
     }
 
+    // Version 1 verwendet noch das Präfix "mhn_"
     public function getVorname()
     {
-        return $this->data['mhn_vorname'];
+        return $this->data['vorname'] ?? $this->data['mhn_vorname'];
+    }
+
+    private function getNachname()
+    {
+        return $this->data['nachname'] ?? $this->data['mhn_nachname'];
     }
 
     public function getEMail()
@@ -355,7 +385,7 @@ class FormData
         return $this->data['user_email'];
     }
 
-    public function get($key)
+    public function get(string $key)
     {
         if (!isset(static::getSchema($this->version)[$key])) {
             throw new \OutOfRangeException('key invalid: ' . $key);
@@ -363,7 +393,7 @@ class FormData
         return $this->data[$key];
     }
 
-    public function set($key, $value)
+    public function set(string $key, mixed $value)
     {
         if (!isset(static::getSchema($this->version)[$key])) {
             throw new \OutOfRangeException('key invalid: ' . $key);
@@ -414,7 +444,7 @@ class FormData
 
     /**
      * Update by $_POST data
-     * does NOT update user_email, kenntnisnahme_datenverarbeitung, kenntnisnahme_datenverarbeitung_text, einwilligung_datenverarbeitung, einwilligung_datenverarbeitung_text, mhn_geburtstag
+     * does NOT update user_email, kenntnisnahme_datenverarbeitung, kenntnisnahme_datenverarbeitung_text, einwilligung_datenverarbeitung, einwilligung_datenverarbeitung_text, geburtstag
      * @return bool data is valid
      */
     public function updateFromForm(ParameterBag $submittedData): bool
@@ -429,7 +459,7 @@ class FormData
                 'kenntnisnahme_datenverarbeitung_text',
                 'einwilligung_datenverarbeitung',
                 'einwilligung_datenverarbeitung_text',
-                'mhn_geburtstag',
+                'geburtstag',
             ], true)) {
                 continue;
             }
@@ -444,7 +474,15 @@ class FormData
                 throw new InvalidUserDataException('`' . $key . '` is missing in request body');
             }
 
-            $this->set($key, trim($submittedData->get($key)));
+            // Browser senden Zeilenumbrüche als CRLF, maxlength zählt sie als ein Zeichen
+            $value = trim(str_replace("\r\n", "\n", $submittedData->get($key)));
+
+            $maxLength = static::getMaxLengths($this->version)[$key] ?? null;
+            if ($maxLength !== null && mb_strlen($value) > $maxLength) {
+                throw new InvalidUserDataException("Das Feld `$key` darf höchstens $maxLength Zeichen lang sein.");
+            }
+
+            $this->set($key, $value);
         }
 
         return $dataIsValid;

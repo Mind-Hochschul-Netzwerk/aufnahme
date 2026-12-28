@@ -60,19 +60,19 @@ Die App erwartet Authelia (SSO) als externen, bereits laufenden Docker-Service (
 
 ## Formularversionen
 
-Jeder Antrag hat eine `formVersion` (Spalte in `antraege`, für Altbestand 1). `FormData::CURRENT_VERSION` ist die Version neuer Anträge (derzeit 2; v1 und v2 sind noch identisch, v2 wird noch angepasst). Je Version gibt es ein eigenes Schema (`formData.vN.yml`) und Formular-Template (`daten.vN.latte`); Templates binden es per `{include "…/daten.v{$formVersion}.latte"}` ein, `formVersion` muss also vom Controller übergeben werden.
+Jeder Antrag hat eine `formVersion` (Spalte in `antraege`, für Altbestand 1). `FormData::CURRENT_VERSION` ist die Version neuer Anträge (derzeit 2; Je Version gibt es ein eigenes Schema (`formData.vN.yml`) und Formular-Template (`daten.vN.latte`); Templates binden es per `{include "…/daten.v{$formVersion}.latte"}` ein, `formVersion` muss also vom Controller übergeben werden.
 
 - Formularfelder sind nur bei Anträgen der aktuellen Version änderbar (`FormData::isEditable()`); Status, Voten, Kommentare usw. immer. Antragstellende bekommen beim Edit-Link alter Versionen eine Fehlermeldung mit Verweis auf die Aufnahmekommission.
-- Das Schema muss zur Version passen: Felder, die nicht darin stehen, gehen beim nächsten Speichern verloren (auch bei bloßer Statusänderung). Bereits produktiv verwendete Versionen also nicht mehr ändern. **Erst deployen, wenn v2 fertig angepasst ist.**
-- Neue Version: Schema und Template der letzten Version kopieren, anpassen, `CURRENT_VERSION` erhöhen. `mhn_vorname`, `mhn_nachname`, `user_email` werden in allen Versionen vorausgesetzt.
+- Das Schema muss zur Version passen: Felder, die nicht darin stehen, gehen beim nächsten Speichern verloren (auch bei bloßer Statusänderung). Bereits produktiv verwendete Versionen also nicht mehr ändern. **v2 nur zusammen mit dem Mitgliederportal ausrollen** (siehe Schnittstelle unten).
+- Neue Version: Schema und Template der letzten Version kopieren, anpassen, `CURRENT_VERSION` erhöhen. Außerhalb von Schema und Template vorausgesetzt werden `vorname`, `nachname` (v1: `mhn_vorname`, `mhn_nachname`), `user_email`, `geburtstag` (nur aktuelle Version) sowie die `kenntnisnahme_*`-/`einwilligung_*`-Felder. Ab v2 haben die Feldnamen kein Präfix `mhn_` mehr.
 - `OnboardingController` liefert `formVersion` mit; die Auswertung der Felder ist Sache des Mitgliederportals.
-- Migration für bestehende Datenbanken (einmalig manuell, vor dem Deployment):
-  ```sql
-  ALTER TABLE `antraege` ADD `formVersion` int(11) NOT NULL DEFAULT 1 AFTER `formData`;
-  ```
+- Schnittstelle zum Portal ab v2 (`AufnahmeController` und `User::AUFGABEN` im Repo "mitglieder"): `formVersion` ist die Zahl 2. Die Feldnamen sind die Spaltennamen der Mitgliederdatenbank (`AufnahmeController::FIELDS`, Schlüssel von `User::AUFGABEN`), dazu `geburtstag`, `user_email` und die Kenntnisnahme-/Einwilligungsfelder. Jedes muss geliefert werden und darf nicht null sein; Checkboxen sind bool, der Rest Text. Die Spaltenlängen stehen im Schema hinter dem Typ (`strasse: text(511)`, gelesen per `FormData::getMaxLengths()`; per `maxlength` im Formular und serverseitig geprüft). Die Checkbox-Beschriftungen in `daten.v2.latte` sind eine wortgleiche Kopie aus `User::AUFGABEN`. Die Reihenfolge der Felder folgt `UserController/form.latte` im Portal. **Portal und Aufnahmetool gemeinsam ausrollen.**
+- Die Angaben für die Aufnahmekommission dürfen auch das Begrüßungsteam (Gruppe `aktivierung`) sehen. Der Formulartext nennt als Löschfrist bei Aufnahme acht Wochen (passend zu `deleteOld()`), abweichend vom einen Monat in der Vorlage "AK-MV-Umstellung".
+- Die Migration für die Spalte `antraege.formVersion` ist auf allen Systemen ausgeführt (Stand 27.12.2026).
 
 ## Gotchas
 
+- `OnboardingController` erlaubt nur Aufrufe aus `172.16.0.0/12` und `192.168.0.0/16` (`CurrentUser::isBackendConnection()`). In der Dev-Umgebung erreicht das Portal das Aufnahmetool über das `traefik`-Netz (`10.x`) und wird zum Login umgeleitet (Stand 28.12.2026, offen).
 - Konfiguration läuft durchgängig über `getenv()`, kein zentrales Config-Objekt. Neue Env-Variablen müssen sowohl in `env.sample` als auch in `docker-compose.yml` (`app.environment`) ergänzt werden, sonst kommen sie im Container nicht an.
 - Dev/Prod-Modus (Tracy) wird nicht über eine eigene `APP_ENV` bestimmt, sondern daran, ob `DOMAINNAME` auf `localhost` endet.
 - `bdump(...)`-Aufrufe in Controllern sind Tracy-Debug-Panel-Ausgaben, u. a. um Token-/Mail-Links lokal ohne echten Mailversand zu testen – beim Arbeiten an Token-Flows nicht versehentlich entfernen.

@@ -65,6 +65,10 @@ class NeuController extends Controller
             return $this->render('NeuController/initEmailAuth');
         }
 
+        if (mb_strlen($email) > FormData::getMaxLengths($this->werte->getVersion())['user_email']) {
+            throw new InvalidUserDataException('Die E-Mail-Adresse ist zu lang.');
+        }
+
         if ($this->antragRepository->findOneByEmail($email)) {
             $this->setTemplateVariable('emailUsed', true);
             return $this->emailForm();
@@ -171,9 +175,9 @@ class NeuController extends Controller
         $this->werte->set('einwilligung_datenverarbeitung', new \DateTime());
         $this->werte->set('einwilligung_datenverarbeitung_text', $einwilligung_version);
 
-        $birthday = FormData::parseBirthdayInput($submittedData->get('mhn_geburtstag'));
+        $birthday = FormData::parseBirthdayInput($submittedData->get('geburtstag'));
         if ($birthday) {
-            $this->werte->set('mhn_geburtstag', $birthday);
+            $this->werte->set('geburtstag', $birthday);
         } else {
             $this->setTemplateVariable('invalidBirthday', true);
             $dataIsValid = false;

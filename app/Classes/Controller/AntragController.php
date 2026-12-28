@@ -232,9 +232,9 @@ class AntragController extends Controller
             throw new InvalidUserDataException('Daten in dieser Version des Formulars können nicht mehr geändert werden.');
         }
         $daten->updateFromForm($submittedData);
-        $birthday = FormData::parseBirthdayInput($submittedData->get('mhn_geburtstag'));
+        $birthday = FormData::parseBirthdayInput($submittedData->get('geburtstag'));
         if ($birthday) {
-            $daten->set('mhn_geburtstag', $birthday);
+            $daten->set('geburtstag', $birthday);
         }
         $this->repository->save($antrag);
         return $this->redirect('/antraege/' . $antrag->getId());

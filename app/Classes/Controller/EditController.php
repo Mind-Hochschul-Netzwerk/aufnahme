@@ -49,9 +49,9 @@ class EditController extends Controller
 
         $dataIsValid = $daten->updateFromForm($submittedData);
 
-        $birthday = FormData::parseBirthdayInput($submittedData->get('mhn_geburtstag'));
+        $birthday = FormData::parseBirthdayInput($submittedData->get('geburtstag'));
         if ($birthday) {
-            $daten->set('mhn_geburtstag', $birthday);
+            $daten->set('geburtstag', $birthday);
         } else {
             $this->setTemplateVariable('invalidBirthday', true);
             $dataIsValid = false;

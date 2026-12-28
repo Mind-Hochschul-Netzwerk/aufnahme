@@ -36,6 +36,7 @@
             label: 'E-Mail-Adresse',
             type: email,
             required: true,
+            maxlength: \App\Model\FormData::getMaxLengths($formVersion)[user_email],
         }
 
         <div class="form-actions">
