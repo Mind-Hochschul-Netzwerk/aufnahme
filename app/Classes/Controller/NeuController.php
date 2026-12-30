@@ -201,6 +201,10 @@ class NeuController extends Controller
 
         $this->emailService->sendToTeam('Neuer Antrag', 'Im MHN-Aufnahmetool ist ein neuer Mitgliedsantrag eingegangen.');
 
+        $mailTemplate = $this->templateRepository->getOneByName('eingangsbestaetigung');
+        $text = $mailTemplate->getFinalText(['vorname' => $this->werte->get('vorname')]);
+        $this->emailService->send($this->werte->get('user_email'), $mailTemplate->getSubject(), $text);
+
         return $this->redirect('/antrag/success/?' . $this->queryStringForEmbedding());
     }
 
